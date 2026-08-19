@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+/**
+ * Base 18px em vez dos 16px do navegador.
+ *
+ * A escala do Tailwind é toda em rem, então mexer aqui sobe texto E espaçamento
+ * juntos — proporcional, sem quebrar layout. É o único jeito de aumentar tudo
+ * sem sair trocando classe por classe e esquecer metade.
+ *
+ * Em % e não em px de propósito: `font-size: 18px` no html ignora quem aumentou
+ * a fonte padrão nas configurações do navegador. Com % a preferência da pessoa
+ * é respeitada e multiplicada.
+ */
+html {
+  font-size: 112.5%;
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ------------------------------------------------------------------ *
+ * Comemoração do "ENTENDI! CONCLUIR AULA" (ver src/components/Chat.tsx)
+ * ------------------------------------------------------------------ */
+
+/* Cada estrelinha nasce, gira e some. O `scale(0)` no início evita o pisco de
+   um emoji em tamanho final no primeiro frame, antes do delay começar. */
+@keyframes lu-estrela {
+  0% {
+    transform: scale(0) rotate(0deg);
+    opacity: 0;
+  }
+  35% {
+    transform: scale(1.2) rotate(70deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(0.3) rotate(160deg);
+    opacity: 0;
+  }
+}
+
+@keyframes lu-selo {
+  0% {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(1.05);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.lu-estrela {
+  animation: lu-estrela 1.5s ease-out forwards;
+}
+
+.lu-selo {
+  animation: lu-selo 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+/* Quem pediu menos movimento no sistema continua recebendo o retorno de que a
+   aula fechou — o selo aparece, só não pula, e as estrelas param de girar. */
+@media (prefers-reduced-motion: reduce) {
+  .lu-estrela,
+  .lu-selo {
+    animation: none;
+  }
+  .lu-estrela {
+    opacity: 0.9;
+  }
+}

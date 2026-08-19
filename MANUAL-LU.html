@@ -1,0 +1,870 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Lu Explicadora — Manual de uso</title>
+<style>
+  /* ------------------------------------------------------------------ *
+   * Folha de impressão. Este documento existe pra virar PDF e ser
+   * fotocopiado, então tudo aqui é decidido pensando em papel A4 e em
+   * impressora preto e branco: nenhuma informação depende de cor, os
+   * destaques são feitos com borda e peso de fonte.
+   * ------------------------------------------------------------------ */
+
+  @page { size: A4; margin: 18mm 18mm 16mm; }
+
+  :root {
+    --tinta:  #1c1917;
+    --suave:  #57534e;
+    --fraco:  #78716c;
+    --linha:  #d6d3d1;
+    --caixa:  #f5f5f4;
+    --realce: #44403c;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 11.5pt;
+    line-height: 1.55;
+    color: var(--tinta);
+    background: #fff;
+  }
+
+  /* Órfãos e viúvas: nada de título sozinho no fim da página, nada de
+     tabela partida no meio. É a diferença entre um PDF e um PDF usável. */
+  h1, h2, h3, h4 { break-after: avoid; page-break-after: avoid; margin: 0; }
+  p, li { orphans: 3; widows: 3; }
+  table, .quadro, .aviso, figure, .passo { break-inside: avoid; page-break-inside: avoid; }
+
+  h1 { font-size: 21pt; line-height: 1.2; letter-spacing: -0.01em; }
+  h2 {
+    font-size: 15pt;
+    margin: 26pt 0 8pt;
+    padding-bottom: 4pt;
+    border-bottom: 1.5pt solid var(--tinta);
+  }
+  h3 { font-size: 12.5pt; margin: 18pt 0 5pt; }
+  h4 { font-size: 11.5pt; margin: 13pt 0 3pt; }
+  p  { margin: 0 0 8pt; }
+
+  ul, ol { margin: 0 0 10pt; padding-left: 17pt; }
+  li { margin-bottom: 4pt; }
+
+  code {
+    font-family: "Cascadia Mono", Consolas, monospace;
+    font-size: 0.9em;
+    background: var(--caixa);
+    padding: 0.5pt 3pt;
+    border-radius: 2pt;
+  }
+
+  .suave { color: var(--suave); }
+
+  /* Cada parte é destacável: começa em página nova pra poder ser
+     entregue separada do resto. */
+  .parte { page-break-before: always; break-before: page; }
+
+  .etiqueta {
+    display: inline-block;
+    font-size: 8.5pt;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--suave);
+    border: 1pt solid var(--linha);
+    border-radius: 2pt;
+    padding: 2pt 6pt;
+    margin-bottom: 8pt;
+  }
+
+  /* --- Capa --- */
+  .capa { padding-top: 34mm; }
+  .capa .marca {
+    width: 46pt; height: 46pt;
+    border-radius: 50%;
+    background: var(--tinta);
+    color: #fff;
+    display: grid; place-items: center;
+    font-size: 19pt; font-weight: 700;
+    margin-bottom: 16pt;
+  }
+  .capa .sub { font-size: 13pt; color: var(--suave); margin-top: 6pt; }
+  .capa .meta {
+    margin-top: 26mm;
+    border-top: 1pt solid var(--linha);
+    padding-top: 9pt;
+    font-size: 10pt;
+    color: var(--fraco);
+  }
+  .capa .meta td { padding: 2.5pt 14pt 2.5pt 0; vertical-align: top; }
+
+  /* --- Sumário --- */
+  .sumario { list-style: none; padding: 0; }
+  .sumario > li { margin-bottom: 9pt; }
+  .sumario .n { font-weight: 700; margin-right: 6pt; }
+  .sumario ul { list-style: none; padding-left: 20pt; margin: 4pt 0 0; }
+  .sumario ul li { color: var(--suave); font-size: 10.5pt; margin-bottom: 2pt; }
+
+  /* --- Caixas --- */
+  .aviso {
+    border: 1.5pt solid var(--tinta);
+    border-left-width: 6pt;
+    background: var(--caixa);
+    padding: 10pt 13pt;
+    margin: 13pt 0;
+  }
+  .aviso .titulo {
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    font-size: 9.5pt;
+    margin-bottom: 5pt;
+  }
+  .aviso p:last-child { margin-bottom: 0; }
+
+  .quadro {
+    border: 1pt solid var(--linha);
+    background: #fff;
+    padding: 10pt 13pt;
+    margin: 13pt 0;
+  }
+  .quadro > .titulo { font-weight: 700; margin-bottom: 6pt; }
+  .quadro p:last-child, .quadro ul:last-child, .quadro ol:last-child { margin-bottom: 0; }
+
+  /* --- Passo a passo numerado --- */
+  .passos { list-style: none; padding: 0; counter-reset: passo; }
+  .passos > li {
+    counter-increment: passo;
+    position: relative;
+    padding-left: 26pt;
+    margin-bottom: 11pt;
+  }
+  .passos > li::before {
+    content: counter(passo);
+    position: absolute; left: 0; top: 0;
+    width: 18pt; height: 18pt;
+    border: 1.2pt solid var(--tinta);
+    border-radius: 50%;
+    display: grid; place-items: center;
+    font-size: 9.5pt; font-weight: 700;
+  }
+  .passos > li > .titulo { font-weight: 700; display: block; }
+
+  /* --- Tabelas --- */
+  table { width: 100%; border-collapse: collapse; margin: 10pt 0; font-size: 10.5pt; }
+  th, td { text-align: left; padding: 5pt 7pt; border-bottom: 0.75pt solid var(--linha); vertical-align: top; }
+  thead th { border-bottom: 1.2pt solid var(--tinta); font-size: 9.5pt; text-transform: uppercase; letter-spacing: 0.04em; }
+  td.num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  /* --- Faixas da escala de autonomia ---
+     A tarja é feita com padrão de borda e densidade, não com matiz: em
+     fotocópia preto e branco as três continuam distinguíveis. */
+  .faixa { display: flex; align-items: baseline; gap: 9pt; margin-bottom: 7pt; }
+  .faixa .tarja {
+    flex: 0 0 42pt;
+    text-align: center;
+    font-weight: 700;
+    font-size: 10pt;
+    padding: 2pt 0;
+    border: 1.2pt solid var(--tinta);
+  }
+  .faixa .t-baixa  { background: var(--tinta); color: #fff; }
+  .faixa .t-media  { background: #d6d3d1; }
+  .faixa .t-alta   { background: #fff; }
+
+  /* --- Checklist --- */
+  .check { list-style: none; padding: 0; }
+  .check li { position: relative; padding-left: 22pt; margin-bottom: 6pt; }
+  .check li::before {
+    content: "";
+    position: absolute; left: 0; top: 2.5pt;
+    width: 11pt; height: 11pt;
+    border: 1.2pt solid var(--tinta);
+  }
+
+  .preencher {
+    font-weight: 700;
+    background: #e7e5e4;
+    padding: 0.5pt 4pt;
+    border: 0.75pt dashed var(--realce);
+  }
+
+  .rodape-nota {
+    margin-top: 20pt;
+    padding-top: 7pt;
+    border-top: 1pt solid var(--linha);
+    font-size: 9.5pt;
+    color: var(--fraco);
+  }
+
+  @media screen {
+    body { max-width: 190mm; margin: 0 auto; padding: 14mm 10mm; }
+    .parte { border-top: 3pt double var(--linha); padding-top: 20pt; margin-top: 26pt; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ================================================================ -->
+<!-- CAPA                                                             -->
+<!-- ================================================================ -->
+<section class="capa">
+  <div class="marca">Lu</div>
+  <h1>Lu Explicadora</h1>
+  <p class="sub">Manual de uso para alunos, professores e coordenação</p>
+
+  <table class="meta">
+    <tr>
+      <td>Escola</td>
+      <td><span class="preencher">[NOME DA ESCOLA]</span></td>
+    </tr>
+    <tr>
+      <td>Endereço de acesso</td>
+      <td><span class="preencher">[ENDEREÇO DA ESCOLA]</span></td>
+    </tr>
+    <tr>
+      <td>Versão</td>
+      <td>Piloto — agosto de 2026</td>
+    </tr>
+    <tr>
+      <td>Responsável</td>
+      <td><span class="preencher">[NOME E CONTATO]</span></td>
+    </tr>
+  </table>
+
+  <div class="aviso" style="margin-top:16mm">
+    <div class="titulo">Antes de imprimir</div>
+    <p>
+      Preencha os campos marcados acima e o código de convite na Parte 2. O
+      código de convite dá acesso às conversas dos alunos: não distribua cópias
+      com ele preenchido para quem não vai usar o painel.
+    </p>
+  </div>
+</section>
+
+<!-- ================================================================ -->
+<!-- SUMÁRIO                                                          -->
+<!-- ================================================================ -->
+<section class="parte">
+  <h2 style="margin-top:0">Sumário</h2>
+
+  <ol class="sumario">
+    <li>
+      <span class="n">Parte 1</span> Para o aluno
+      <ul>
+        <li>1.1 Entrar pela primeira vez</li>
+        <li>1.2 Escolher o que estudar</li>
+        <li>1.3 Conversar com a Lu</li>
+        <li>1.4 Concluir a aula</li>
+        <li>1.5 Sair da conta</li>
+        <li>1.6 Erros mais comuns</li>
+      </ul>
+    </li>
+    <li>
+      <span class="n">Parte 2</span> Para o professor
+      <ul>
+        <li>2.1 Criar a conta do painel</li>
+        <li>2.2 A escala de autonomia — leia antes de tudo</li>
+        <li>2.3 As telas do painel</li>
+        <li>2.4 Como usar isso na segunda-feira</li>
+        <li>2.5 Vocabulário do painel</li>
+      </ul>
+    </li>
+    <li>
+      <span class="n">Parte 3</span> Para a coordenação e a TI
+      <ul>
+        <li>3.1 Que dados a ferramenta guarda</li>
+        <li>3.2 Limitações desta versão</li>
+        <li>3.3 O código de convite</li>
+        <li>3.4 Recomendações antes de expandir</li>
+        <li>3.5 Checklist de implantação</li>
+      </ul>
+    </li>
+  </ol>
+
+  <div class="quadro">
+    <div class="titulo">As três partes são destacáveis</div>
+    <p>
+      Cada parte começa em uma página nova de propósito. A Parte 1 pode ser
+      entregue à turma sem o resto do documento; a Parte 2, ao corpo docente.
+      A Parte 3 é a que a coordenação precisa ler antes de autorizar o uso.
+    </p>
+  </div>
+</section>
+
+<!-- ================================================================ -->
+<!-- PARTE 1 — ALUNO                                                  -->
+<!-- ================================================================ -->
+<section class="parte">
+  <span class="etiqueta">Parte 1</span>
+  <h1>Para o aluno</h1>
+  <p class="sub suave" style="font-size:12pt; margin-bottom:16pt">
+    A Lu é uma ajudante de Português. Ela não te dá a resposta — ela te ajuda a
+    achar. Este guia mostra como usar.
+  </p>
+
+  <h2>1.1 Entrar pela primeira vez</h2>
+
+  <ol class="passos">
+    <li>
+      <span class="titulo">Abra o endereço da escola no navegador</span>
+      <span class="preencher">[ENDEREÇO DA ESCOLA]</span>
+    </li>
+    <li>
+      <span class="titulo">Clique em “É minha primeira vez”</span>
+      São duas abas no alto: <em>Já tenho conta</em> e <em>É minha primeira
+      vez</em>. Na primeira vez, escolha a segunda.
+    </li>
+    <li>
+      <span class="titulo">Escreva seu nome completo</span>
+      Escreva do mesmo jeito sempre. Se hoje você escrever “Ana Beatriz” e
+      amanhã “Ana B.”, o sistema vai achar que são duas pessoas diferentes.
+    </li>
+    <li>
+      <span class="titulo">Escolha sua série e sua turma nas listas</span>
+      Não dá pra digitar — é lista, e é assim de propósito. Confira com atenção:
+      escolher a turma errada aqui é o erro mais comum, e ele bagunça o
+      histórico.
+    </li>
+    <li>
+      <span class="titulo">Crie uma senha e repita</span>
+      No mínimo 6 caracteres. Escolha uma de que você vá lembrar.
+    </li>
+    <li>
+      <span class="titulo">Clique em “Criar minha conta”</span>
+      Nas próximas vezes é só usar a aba “Já tenho conta”, com o mesmo nome, a
+      mesma série, a mesma turma e a senha.
+    </li>
+  </ol>
+
+  <div class="aviso">
+    <div class="titulo">Não existe “esqueci minha senha”</div>
+    <p>
+      A Lu não pede seu e-mail, então não tem como te mandar uma senha nova. Se
+      você esquecer, precisa procurar seu professor, que redefine para você.
+      Guarde a senha em algum lugar seguro.
+    </p>
+  </div>
+
+  <h2>1.2 Escolher o que estudar</h2>
+  <p>
+    Depois de entrar, aparece a lista de tópicos que a escola preparou. Clique
+    no que você quer estudar. Cada tópico tem um nome e uma linha explicando o
+    que tem dentro.
+  </p>
+
+  <h2>1.3 Conversar com a Lu</h2>
+  <ul>
+    <li><strong>A Lu fala primeiro.</strong> Ela abre a conversa com uma pergunta.</li>
+    <li>Escreva no campo de baixo o que você pensou. <strong>Enter</strong> envia;
+      <strong>Shift + Enter</strong> pula linha sem enviar.</li>
+    <li>Vale escrever resposta pela metade, palpite, ou “não entendi essa parte”.
+      Não precisa estar certo pra mandar.</li>
+  </ul>
+
+  <div class="quadro">
+    <div class="titulo">Por que a Lu não dá a resposta</div>
+    <p>
+      Se ela entregasse a resposta, você copiaria e passaria pra próxima — e na
+      prova não teria ninguém pra copiar. Ela pergunta, dá uma pista, pergunta
+      de outro jeito, até você chegar lá. Quando você chega sozinho, fica.
+    </p>
+    <p style="margin-bottom:0">
+      <strong>Insistir não é errado, e perguntar muito não é problema.</strong>
+      Ninguém aqui é penalizado por fazer muitas perguntas. Escreva quantas
+      vezes precisar.
+    </p>
+  </div>
+
+  <h2>1.4 Concluir a aula</h2>
+  <p>
+    Quando você entender de verdade, clique no botão verde grande no rodapé:
+    <strong>“✨ ENTENDI! CONCLUIR AULA”</strong>. Aparece uma comemoração e você
+    volta para a lista de tópicos.
+  </p>
+
+  <table>
+    <thead>
+      <tr><th>Se você…</th><th>O que acontece</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Clica em “ENTENDI! CONCLUIR AULA”</td>
+        <td>A aula é fechada. Se você voltar nesse tópico depois, a conversa
+          começa do zero.</td>
+      </tr>
+      <tr>
+        <td>Fecha a aba ou o computador sem clicar</td>
+        <td>A conversa fica salva. Quando voltar nesse tópico, você retoma de
+          onde parou.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p>
+    Por isso, <strong>só clique quando tiver entendido</strong>. Não é um botão de
+    “sair” — é você dizendo que aprendeu.
+  </p>
+
+  <h2>1.5 Sair da conta</h2>
+  <p>
+    Na lista de tópicos, no fim da página, tem <strong>“Não sou [seu nome]”</strong>.
+    Clique nisso sempre que estiver num computador compartilhado, como o do
+    laboratório. Se não sair, a próxima pessoa entra como você.
+  </p>
+
+  <h2>1.6 Erros mais comuns</h2>
+  <table>
+    <thead>
+      <tr><th style="width:38%">Erro</th><th>Por que dá problema</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>Escolher a turma errada no cadastro</td>
+        <td>Cria um segundo “você” no sistema. Seu histórico fica dividido em
+          dois, e o professor vê dois alunos com o mesmo nome. Avise o professor
+          se isso acontecer.</td>
+      </tr>
+      <tr>
+        <td>Escrever o nome de um jeito diferente cada vez</td>
+        <td>Mesmo problema: o sistema identifica você por nome + série + turma.</td>
+      </tr>
+      <tr>
+        <td>Esquecer a senha</td>
+        <td>Não tem recuperação automática. Só o professor resolve.</td>
+      </tr>
+      <tr>
+        <td>Clicar em concluir sem ter entendido</td>
+        <td>Fecha a aula e apaga o caminho da conversa. Você começa de novo do
+          zero se voltar.</td>
+      </tr>
+      <tr>
+        <td>Não sair da conta no computador da escola</td>
+        <td>A próxima pessoa usa a Lu com o seu nome.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <p class="rodape-nota">
+    Dúvida que este guia não resolveu? Fale com
+    <span class="preencher">[NOME E CONTATO]</span>.
+  </p>
+</section>
+
+<!-- ================================================================ -->
+<!-- PARTE 2 — PROFESSOR                                              -->
+<!-- ================================================================ -->
+<section class="parte">
+  <span class="etiqueta">Parte 2</span>
+  <h1>Para o professor</h1>
+  <p class="sub suave" style="font-size:12pt; margin-bottom:16pt">
+    O painel não mostra notas. Ele mostra <strong>onde cada aluno precisou mais
+    da Lu</strong> — e serve pra você decidir com quem conversar e o que revisar
+    com a turma.
+  </p>
+
+  <h2>2.1 Criar a conta do painel</h2>
+
+  <ol class="passos">
+    <li>
+      <span class="titulo">Acesse o endereço do painel</span>
+      <span class="preencher">[ENDEREÇO DA ESCOLA]</span><code>/professor/entrar</code>
+    </li>
+    <li>
+      <span class="titulo">Escolha a aba de cadastro e informe o código de convite</span>
+      Código: <span class="preencher">[CÓDIGO DE CONVITE]</span><br>
+      O código é entregue pela coordenação. Sem ele, o cadastro fica fechado.
+    </li>
+    <li>
+      <span class="titulo">Preencha nome, e-mail e senha</span>
+      O e-mail é só o seu identificador de acesso — nada é enviado para ele. A
+      senha precisa de no mínimo 6 caracteres.
+    </li>
+  </ol>
+
+  <div class="aviso">
+    <div class="titulo">Por que existe um código de convite</div>
+    <p>
+      O painel mostra as conversas de crianças, na íntegra. Sem o código,
+      qualquer aluno que descobrisse o endereço criaria uma conta de professor e
+      leria a turma inteira. Trate o código como uma senha: quem o tem, lê
+      conversa de aluno.
+    </p>
+    <p style="margin-bottom:0">
+      Assim como para os alunos, <strong>não há recuperação de senha</strong> de
+      professor. Sua sessão no painel dura 7 dias; a do aluno, 30.
+    </p>
+  </div>
+
+  <h2>2.2 A escala de autonomia — leia antes de tudo</h2>
+  <p>
+    A cada resposta que dá, a Lu registra o quanto precisou entregar. O painel
+    transforma isso numa <strong>autonomia de 0 a 10</strong>:
+  </p>
+
+  <table>
+    <thead>
+      <tr><th class="num" style="width:15%">Autonomia</th><th>Significa</th></tr>
+    </thead>
+    <tbody>
+      <tr><td class="num"><strong>10</strong></td>
+          <td>O aluno chegou na resposta sozinho. A Lu só fez perguntas.</td></tr>
+      <tr><td class="num"><strong>5</strong></td>
+          <td>Metade do caminho foi dele, metade foi da Lu.</td></tr>
+      <tr><td class="num"><strong>0</strong></td>
+          <td>A Lu praticamente entregou a resposta.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>As três faixas de cor no painel</h3>
+  <div class="faixa">
+    <span class="tarja t-baixa">&lt; 3,3</span>
+    <span>A Lu estava quase entregando a resposta. É onde olhar primeiro.</span>
+  </div>
+  <div class="faixa">
+    <span class="tarja t-media">&lt; 5</span>
+    <span>A Lu deu mais caminho do que o aluno andou.</span>
+  </div>
+  <div class="faixa">
+    <span class="tarja t-alta">5 ou +</span>
+    <span>O aluno andou a maior parte sozinho.</span>
+  </div>
+
+  <div class="aviso">
+    <div class="titulo">Autonomia não é nota e não pode ir para o diário de classe</div>
+    <p>
+      A autonomia mede <strong>quanto a Lu precisou entregar</strong> — não o
+      quanto o aluno sabe de Português.
+    </p>
+    <p>
+      Um aluno que pergunta muito, insiste, erra e tenta de outro jeito aparece
+      com autonomia <em>mais baixa</em>. E isso é bom sinal de estudo, não
+      desempenho ruim. Um aluno que trocou três mensagens e desistiu pode
+      aparecer com autonomia alta sem ter aprendido nada.
+    </p>
+    <p style="margin-bottom:0">
+      Se este número virar nota, ele passa a premiar exatamente quem interage
+      menos — o oposto do que a ferramenta existe pra fazer. Use como bússola
+      para conversar, nunca como medida para avaliar.
+    </p>
+  </div>
+
+  <h3>Linhas em cinza: “poucos dados”</h3>
+  <p>
+    Média de amostra pequena é ruído, e o painel marca essas linhas em cinza em
+    vez de esconder. O corte é <strong>menos de 8 interações</strong> no painel
+    da turma e <strong>menos de 4</strong> no painel de um aluno. Dá pra
+    desconfiar de uma linha cinza; não dá pra concluir nada dela.
+  </p>
+
+  <h2>2.3 As telas do painel</h2>
+
+  <h3>Painel da turma — <code>/professor</code></h3>
+  <p>
+    No alto, filtros de <strong>Série</strong> e <strong>Turma</strong>, que se
+    combinam: escolher 7º ano e turma B mostra só o 7º B. Tudo o que vem abaixo
+    respeita o filtro.
+  </p>
+
+  <h4>Gráfico “Autonomia por tópico”</h4>
+  <p>
+    Responde: <em>qual assunto travou a turma?</em> A barra mais curta fica no
+    topo — é por onde começar. A linha tracejada em 3,3 marca onde a Lu já
+    estava quase dando a resposta.
+  </p>
+
+  <h4>“Quem está travado agora”</h4>
+  <p>
+    Responde: <em>com quem falar hoje?</em> É o alarme do momento. Só entram
+    aulas <strong>ainda abertas</strong>, e cada linha diz o motivo pelo qual
+    apareceu: “a Lu precisou ajudar muito”, “a Lu quase deu a resposta 2×”,
+    “12 interações sem concluir”.
+  </p>
+  <p>
+    Duas coisas importantes: quem clicou em concluir <strong>sai desta
+    lista</strong>, mesmo tendo penado no meio do caminho — o problema se
+    resolveu. E é preciso pelo menos 4 interações pra entrar, porque abaixo
+    disso é só começo normal de conversa, não travamento.
+  </p>
+
+  <h4>“Aluno por aluno”</h4>
+  <p>
+    Responde: <em>como cada um está indo?</em> É o histórico, não o alarme. A
+    turma inteira aparece, de quem penou mais para quem penou menos, cada um com
+    o tópico em que mais penou. Quem nunca abriu o app aparece no fim, marcado
+    como “ainda não estudou” — o que também é informação.
+  </p>
+
+  <h4>“Tópico por tópico, em número”</h4>
+  <p>
+    A mesma informação do gráfico em tabela, com as colunas de apoio: quantos
+    alunos estudaram, quantas interações, autonomia, em que porcentagem das
+    respostas a Lu quase deu a resposta, interações por aula e quantas aulas
+    foram concluídas.
+  </p>
+
+  <h4>“Aulas recentes”</h4>
+  <p>
+    As últimas aulas de toda a turma, em ordem de data. Serve pra ver movimento
+    recente sem passar por aluno nenhum.
+  </p>
+
+  <h3>Painel de um aluno — clique no nome</h3>
+  <p>
+    Responde: <em>com o que este aluno tem dificuldade?</em> Abre com a maior
+    dificuldade em destaque, seguida dos números dele, do gráfico por tópico e
+    da lista de todas as aulas dele.
+  </p>
+
+  <h3>A conversa — clique em qualquer aula</h3>
+  <p>
+    A conversa inteira, do começo ao fim. Cada resposta da Lu vem etiquetada com
+    o quanto ela precisou ajudar naquele momento: <em>não precisou de dica</em>,
+    <em>dica leve</em>, <em>dica forte</em>, <em>quase deu a resposta</em>.
+  </p>
+  <p>
+    <strong>É aqui que está a informação de verdade.</strong> O número diz onde
+    travou; a conversa diz por quê. Um aluno com autonomia baixa em “Figuras de
+    linguagem” pode estar confundindo metáfora com comparação — e isso só a
+    leitura mostra.
+  </p>
+
+  <div class="quadro">
+    <div class="titulo">A chave “modo teste” no chat</div>
+    <p style="margin-bottom:0">
+      No canto superior direito da tela de conversa do aluno existe uma chave
+      <em>modo teste</em>, que faz aparecer a etiqueta de ajuda em cada resposta
+      da Lu. Serve para você conferir o comportamento dela ao demonstrar a
+      ferramenta. Os alunos não precisam mexer nisso.
+    </p>
+  </div>
+
+  <h2>2.4 Como usar isso na segunda-feira</h2>
+
+  <div class="quadro">
+    <div class="titulo">Rotina 1 — cinco minutos antes da aula</div>
+    <p style="margin-bottom:0">
+      Abra “Quem está travado agora”, filtre pela sua turma e <strong>leia a
+      conversa dos dois primeiros da lista</strong>. Você entra em sala sabendo o
+      nome de duas pessoas e o ponto exato em que cada uma parou.
+    </p>
+  </div>
+
+  <div class="quadro">
+    <div class="titulo">Rotina 2 — escolher o que revisar com a turma toda</div>
+    <p style="margin-bottom:0">
+      Olhe a barra mais curta do gráfico “Autonomia por tópico”, ignorando as
+      linhas cinza. Se um tópico tem autonomia baixa e muitas respostas em que a
+      Lu quase entregou, o problema não é de um aluno: é de ensino, e vale
+      retomar no quadro.
+    </p>
+  </div>
+
+  <div class="quadro">
+    <div class="titulo">Rotina 3 — conselho de classe e reunião de pais</div>
+    <p style="margin-bottom:0">
+      Abra o painel do aluno e leve <strong>o nome do tópico</strong>, não o
+      número. “Ele travou em coesão textual, aqui está a conversa” é uma
+      informação útil e verificável. “Ele tirou 3,6” é um número que vai ser
+      entendido como nota e não deveria existir nessa conversa.
+    </p>
+  </div>
+
+  <div class="quadro">
+    <div class="titulo">Rotina 4 — quem não aparece</div>
+    <p style="margin-bottom:0">
+      No fim de “Aluno por aluno” estão os que ainda não estudaram. Uma turma
+      com metade da lista aí embaixo não tem problema de aprendizagem — tem
+      problema de acesso ou de combinação. Verifique antes de tirar conclusão
+      dos números de quem usou.
+    </p>
+  </div>
+
+  <h2>2.5 Vocabulário do painel</h2>
+  <table>
+    <thead>
+      <tr><th style="width:26%">Termo</th><th>O que significa</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><strong>Aula</strong></td>
+          <td>Um aluno estudando um tópico. Começa quando ele abre o tópico e
+            termina quando clica em “ENTENDI! CONCLUIR AULA”.</td></tr>
+      <tr><td><strong>Interação</strong></td>
+          <td>Uma troca de mensagem: o aluno escreve, a Lu responde.</td></tr>
+      <tr><td><strong>Autonomia</strong></td>
+          <td>De 0 a 10. Quanto o aluno chegou sozinho. Não é nota.</td></tr>
+      <tr><td><strong>Quase deu a resposta</strong></td>
+          <td>A porcentagem de respostas em que a Lu chegou perto de entregar. É
+            o sinal mais forte de travamento.</td></tr>
+      <tr><td><strong>Em aberto</strong></td>
+          <td>Aula que o aluno não concluiu. Pode ser que travou, pode ser que
+            só fechou a aba.</td></tr>
+      <tr><td><strong>Poucos dados</strong></td>
+          <td>Amostra pequena demais para a média significar algo.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ================================================================ -->
+<!-- PARTE 3 — COORDENAÇÃO E TI                                       -->
+<!-- ================================================================ -->
+<section class="parte">
+  <span class="etiqueta">Parte 3</span>
+  <h1>Para a coordenação e a TI</h1>
+  <p class="sub suave" style="font-size:12pt; margin-bottom:16pt">
+    Esta parte lista o que a versão atual <strong>não</strong> faz. Leia antes de
+    autorizar o uso: a ferramenta guarda dados de menores de idade.
+  </p>
+
+  <h2>3.1 Que dados a ferramenta guarda</h2>
+  <table>
+    <thead>
+      <tr><th style="width:34%">Dado</th><th>Observação</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Nome, série e turma do aluno</td>
+          <td>É a identificação. Não há data de nascimento, documento, endereço
+            nem e-mail de aluno.</td></tr>
+      <tr><td>Senha do aluno e do professor</td>
+          <td>Guardada com hash e sal por registro. Não é recuperável nem por
+            quem administra o banco.</td></tr>
+      <tr><td><strong>O texto integral das conversas</strong></td>
+          <td>Tudo o que o aluno escreveu e tudo o que a Lu respondeu, sem
+            resumo. É o dado mais sensível do sistema.</td></tr>
+      <tr><td>Nome e e-mail do professor</td>
+          <td>O e-mail é só identificador de acesso; nada é enviado a ele.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="aviso">
+    <div class="titulo">Consequência prática</div>
+    <p style="margin-bottom:0">
+      Um backup ou exportação do banco contém conversas escritas por crianças
+      identificadas por nome e turma. Trate qualquer cópia desse banco com o
+      mesmo cuidado de uma pasta de prontuários: não circula por e-mail, não
+      vai para pen drive sem controle, não fica em pasta compartilhada aberta.
+    </p>
+  </div>
+
+  <h2>3.2 Limitações desta versão</h2>
+  <p>
+    Nenhum dos itens abaixo é defeito escondido — são decisões de escopo de uma
+    versão piloto. Cada um é uma pergunta que a escola precisa responder antes
+    de expandir.
+  </p>
+
+  <table>
+    <thead>
+      <tr><th style="width:37%">Limitação</th><th>O que isso significa na prática</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Não há trilha de auditoria de leitura</strong></td>
+        <td>O sistema registra quem <em>entrou</em> no painel, mas não registra
+          quem <em>abriu a conversa de qual criança</em>. Se houver uma denúncia
+          de acesso indevido, não há como responder com registro.</td>
+      </tr>
+      <tr>
+        <td><strong>Não há papéis nem escopo por turma</strong></td>
+        <td>Todo professor cadastrado vê as conversas de <em>todas</em> as
+          turmas, não só das suas. Não existe hoje como restringir um professor
+          às suas próprias turmas.</td>
+      </tr>
+      <tr>
+        <td><strong>Não há recuperação de senha</strong></td>
+        <td>Vale para alunos e professores. Alguém na escola precisa ser
+          responsável por redefinir senhas diretamente no banco.</td>
+      </tr>
+      <tr>
+        <td><strong>Não há expiração nem revogação de conta</strong></td>
+        <td>Professor que sai da escola continua com acesso até alguém apagar o
+          registro dele à mão.</td>
+      </tr>
+      <tr>
+        <td><strong>Registros do piloto sem senha</strong></td>
+        <td>Alunos criados antes de existir login ficaram sem senha. Na primeira
+          vez que alguém cadastrar com aquele nome, série e turma, adota o
+          histórico. Quem souber o nome de um colega do piloto pode reivindicar
+          a conta dele antes do dono.</td>
+      </tr>
+      <tr>
+        <td>Identificação por nome + série + turma</td>
+        <td>Dois alunos de mesmo nome na mesma turma colidem. Um aluno que erra
+          a turma no cadastro cria um segundo registro e divide o próprio
+          histórico.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="aviso">
+    <div class="titulo">Como fechar a brecha dos registros sem senha</div>
+    <p style="margin-bottom:0">
+      Apagar os registros de aluno que estão sem senha resolve — ao custo de
+      perder as conversas daquele piloto, que são apagadas junto. É uma troca
+      entre histórico e segurança, e a decisão é da escola. Se o histórico do
+      piloto não for usado para nada, apague.
+    </p>
+  </div>
+
+  <h2>3.3 O código de convite</h2>
+  <p>
+    O cadastro de professor é protegido por um código único, definido na
+    configuração do servidor e entregue pela coordenação. Ele é o
+    <strong>único portão</strong> entre alguém de fora e as conversas dos alunos.
+  </p>
+  <ul>
+    <li>Quem tem o código consegue criar uma conta de professor e ler todas as
+      conversas de todas as turmas.</li>
+    <li>Trate como senha institucional: entregue pessoalmente, não por grupo de
+      mensagens, e apenas a quem vai usar o painel.</li>
+    <li>Se o código vazar, ele precisa ser trocado na configuração do servidor —
+      e as contas já criadas com ele continuam valendo. Revisar a lista de
+      professores cadastrados faz parte da troca.</li>
+    <li>Sem código configurado, o cadastro fica fechado e ninguém novo entra.
+      Essa é a posição segura.</li>
+  </ul>
+
+  <h2>3.4 Recomendações antes de expandir</h2>
+  <ol>
+    <li><strong>Consentimento dos responsáveis.</strong> A ferramenta grava o
+      texto do que a criança escreve. Informe as famílias sobre o que é guardado,
+      quem tem acesso e por quanto tempo.</li>
+    <li><strong>Uma pessoa responsável, nomeada.</strong> Alguém precisa
+      responder por redefinição de senha, cadastro e remoção de professor, e
+      pelos backups. Sem nome definido, isso não acontece.</li>
+    <li><strong>Lista de professores revisada por período.</strong> Como não há
+      expiração automática, a revisão manual é o que substitui.</li>
+    <li><strong>Decidir a política de retenção.</strong> Hoje as conversas ficam
+      indefinidamente. Defina por quanto tempo faz sentido guardar e quem apaga.</li>
+    <li><strong>Resolver auditoria e escopo por turma antes da escola inteira.</strong>
+      Com uma turma piloto e poucos professores, a ausência de trilha é
+      administrável. Com o corpo docente completo, não é.</li>
+  </ol>
+
+  <h2>3.5 Checklist de implantação</h2>
+  <ul class="check">
+    <li>Endereço de acesso definido e testado na rede da escola</li>
+    <li>Séries e turmas configuradas conforme a escola real</li>
+    <li>Código de convite gerado e guardado em local controlado</li>
+    <li>Responsável nomeado para senhas, contas e backups</li>
+    <li>Comunicado às famílias enviado, com o que é guardado e quem acessa</li>
+    <li>Decisão tomada sobre os registros de aluno sem senha (manter ou apagar)</li>
+    <li>Rotina de backup do banco definida, com controle de quem acessa a cópia</li>
+    <li>Política de retenção das conversas definida por escrito</li>
+    <li>Parte 1 deste manual distribuída às turmas participantes</li>
+    <li>Parte 2 distribuída aos professores, com o código preenchido</li>
+    <li>Uma turma piloto definida, com data para avaliar antes de expandir</li>
+  </ul>
+
+  <p class="rodape-nota">
+    Lu Explicadora — versão piloto, agosto de 2026. Este manual descreve o
+    comportamento da ferramenta nesta versão; recursos e limitações podem mudar.
+    Responsável técnico: <span class="preencher">[NOME E CONTATO]</span>.
+  </p>
+</section>
+
+</body>
+</html>
