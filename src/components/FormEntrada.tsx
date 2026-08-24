@@ -24,15 +24,34 @@ export default function FormEntrada({
   const [confirmacao, setConfirmacao] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  /**
+   * Turmas onde já existe alguém com este nome. Quando preenchido, o cadastro
+   * está barrado até o aluno marcar que é outra pessoa — é o freio que impede
+   * a criança que errou a série de criar uma segunda conta e perder as aulas.
+   */
+  const [homonimo, setHomonimo] = useState<string[] | null>(null);
+  const [souOutraPessoa, setSouOutraPessoa] = useState(false);
 
   const criando = modo === "cadastrar";
   const completo =
-    nome.trim() && serie && turma && senha && (!criando || confirmacao);
+    nome.trim() &&
+    serie &&
+    turma &&
+    senha &&
+    (!criando || confirmacao) &&
+    (!homonimo || souOutraPessoa);
+
+  /** Qualquer mudança nos campos invalida o aviso: ele era sobre o nome antigo. */
+  function limparAviso() {
+    setErro(null);
+    setHomonimo(null);
+    setSouOutraPessoa(false);
+  }
 
   function trocarModo(novo: Modo) {
     setModo(novo);
-    setErro(null);
     setConfirmacao("");
+    limparAviso();
   }
 
   async function enviar(e: React.FormEvent) {
@@ -53,16 +72,26 @@ export default function FormEntrada({
       const r = await fetch("/api/entrar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ modo, nome, serie, turma, senha }),
+        body: JSON.stringify({
+          modo,
+          nome,
+          serie,
+          turma,
+          senha,
+          confirmarHomonimo: souOutraPessoa,
+        }),
       });
       if (!r.ok) {
         const dados = await r.json().catch(() => ({}));
-        throw new Error(dados.erro ?? "Não deu pra entrar agora.");
+        setErro(dados.erro ?? "Não deu pra entrar agora.");
+        if (Array.isArray(dados.homonimo)) setHomonimo(dados.homonimo);
+        setEnviando(false);
+        return;
       }
       router.push("/topicos");
       router.refresh();
-    } catch (err) {
-      setErro(err instanceof Error ? err.message : "Não deu pra entrar agora.");
+    } catch {
+      setErro("Não deu pra entrar agora.");
       setEnviando(false);
     }
   }
@@ -95,7 +124,10 @@ export default function FormEntrada({
           <span className="text-sm font-medium text-stone-700">Seu nome</span>
           <input
             value={nome}
-            onChange={(e) => setNome(e.target.value)}
+            onChange={(e) => {
+              setNome(e.target.value);
+              limparAviso();
+            }}
             placeholder="Ex: Ana Beatriz"
             maxLength={80}
             autoFocus
@@ -109,7 +141,10 @@ export default function FormEntrada({
             <span className="text-sm font-medium text-stone-700">Série</span>
             <select
               value={serie}
-              onChange={(e) => setSerie(e.target.value)}
+              onChange={(e) => {
+                setSerie(e.target.value);
+                limparAviso();
+              }}
               className={`${CAMPO} bg-white`}
             >
               <option value="">Escolha…</option>
@@ -125,7 +160,10 @@ export default function FormEntrada({
             <span className="text-sm font-medium text-stone-700">Turma</span>
             <select
               value={turma}
-              onChange={(e) => setTurma(e.target.value)}
+              onChange={(e) => {
+                setTurma(e.target.value);
+                limparAviso();
+              }}
               className={`${CAMPO} bg-white`}
             >
               <option value="">Escolha…</option>
@@ -174,6 +212,47 @@ export default function FormEntrada({
           <p role="alert" className="text-sm text-rose-700">
             {erro}
           </p>
+        )}
+
+        {/* O aviso de homônimo é âmbar, não vermelho: não é erro do aluno, é
+            uma bifurcação. O caminho recomendado (voltar e entrar na turma
+            certa) vem primeiro e em destaque; criar conta nova exige marcar a
+            caixa. Sem esse freio, a criança que errou a série cria a segunda
+            conta e perde o histórico — foi o que já aconteceu. */}
+        {homonimo && (
+          <div className="rounded-xl border border-amber-300 bg-amber-50 p-3">
+            <button
+              type="button"
+              onClick={() => {
+                // Já preenche a série e a turma certas. O aluno errou esse
+                // select uma vez; fazer ele acertar de novo à mão é convidar o
+                // mesmo erro. "6º ano A" volta a ser serie="6º ano", turma="A".
+                const alvo = homonimo[0];
+                const serieCerta = series.find((s) => alvo.startsWith(`${s} `));
+                trocarModo("entrar");
+                setSenha("");
+                if (serieCerta) {
+                  setSerie(serieCerta);
+                  setTurma(alvo.slice(serieCerta.length + 1));
+                }
+              }}
+              className="w-full rounded-lg bg-amber-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-amber-700"
+            >
+              É minha conta — quero entrar no {homonimo[0]}
+            </button>
+            <label className="mt-3 flex items-start gap-2 text-sm text-amber-900">
+              <input
+                type="checkbox"
+                checked={souOutraPessoa}
+                onChange={(e) => setSouOutraPessoa(e.target.checked)}
+                className="mt-0.5 accent-amber-600"
+              />
+              <span>
+                Não, sou outra pessoa que tem o mesmo nome. Quero criar uma
+                conta nova no {serie} {turma}.
+              </span>
+            </label>
+          </div>
         )}
 
         <button

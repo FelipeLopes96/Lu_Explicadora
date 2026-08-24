@@ -131,9 +131,57 @@ async function buscarAluno(
   return (data as LinhaAluno | null) ?? null;
 }
 
+/**
+ * Todas as linhas com este nome, em QUALQUER série/turma.
+ *
+ * Existe por causa de um incidente real: uma aluna voltou ao app, escolheu a
+ * série errada no select (9º em vez de 6º), levou "não confere" no login, foi
+ * pra aba "É minha primeira vez" — e o app criou uma segunda conta em silêncio.
+ * As 38 trocas dela ficaram presas na conta antiga. Do ponto de vista dela, a
+ * Lu tinha apagado as aulas.
+ *
+ * A série faz parte da chave de identidade (students_nome_serie_turma_uniq), e
+ * é um select que começa vazio: errar é um clique. Então antes de criar conta
+ * nova, olhamos o nome inteiro, não só o trio exato.
+ */
+async function buscarHomonimos(nome: string): Promise<LinhaAluno[]> {
+  const supabase = db();
+  if (!supabase) return [];
+
+  const { data, error } = await supabase
+    .from("students")
+    .select("id, nome, serie, turma, senha_hash")
+    .ilike("nome", escaparLike(nome));
+
+  if (error) {
+    console.error("[aluno] falha ao buscar homônimos:", error.message);
+    return [];
+  }
+  return (data as LinhaAluno[] | null) ?? [];
+}
+
+function mesmaTurma(linha: LinhaAluno, serie: string, turma: string): boolean {
+  return (
+    linha.serie.toLowerCase() === serie.toLowerCase() &&
+    linha.turma.toLowerCase() === turma.toLowerCase()
+  );
+}
+
+/** "6º ano A" — ou "6º ano A ou no 7º ano B" quando há mais de um. */
+function ondeEstao(linhas: LinhaAluno[]): string {
+  const lugares = [...new Set(linhas.map((l) => `${l.serie} ${l.turma}`))];
+  if (lugares.length === 1) return lugares[0];
+  return `${lugares.slice(0, -1).join(", ")} ou no ${lugares[lugares.length - 1]}`;
+}
+
 export type ResultadoAuth =
   | { ok: true; aluno: Aluno }
-  | { ok: false; erro: string; status: number };
+  /**
+   * `homonimo` presente = existe conta com este nome em outra série/turma e o
+   * aluno ainda não confirmou que é outra pessoa. A tela oferece a confirmação;
+   * sem ela, o cadastro não passa.
+   */
+  | { ok: false; erro: string; status: number; homonimo?: string[] };
 
 /**
  * Cria a conta do aluno.
@@ -143,12 +191,20 @@ export type ResultadoAuth =
  * com "já existe" — o que deixaria o aluno sem conseguir entrar e órfão do
  * próprio histórico —, adotamos o registro e definimos a senha nele.
  * A brecha que isso abre está documentada no supabase/schema.sql.
+ *
+ * `confirmouHomonimo` é o consentimento explícito de "eu sou outra pessoa que
+ * por acaso tem o mesmo nome". Sem ele, cadastro com nome já existente em
+ * outra turma é RECUSADO — ver `buscarHomonimos`. Duas crianças com o mesmo
+ * nome em turmas diferentes é plausível numa escola de verdade, então isso não
+ * pode ser um bloqueio duro; mas tem que ser uma decisão consciente, não o
+ * resultado silencioso de errar o select da série.
  */
 export async function cadastrarAluno(
   nome: string,
   serie: string,
   turma: string,
   senha: string,
+  confirmouHomonimo = false,
 ): Promise<ResultadoAuth> {
   const supabase = db();
 
@@ -156,13 +212,30 @@ export async function cadastrarAluno(
   // resto do app — o objetivo é poder ajustar o prompt sem subir o Supabase.
   if (!supabase) return { ok: true, aluno: { id: null, nome, serie, turma } };
 
-  const existente = await buscarAluno(nome, serie, turma);
+  const homonimos = await buscarHomonimos(nome);
+  const existente = homonimos.find((l) => mesmaTurma(l, serie, turma)) ?? null;
 
   if (existente?.senha_hash) {
     return {
       ok: false,
       erro: "Já existe uma conta com esse nome nessa turma. Tente entrar.",
       status: 409,
+    };
+  }
+
+  // O nome já é usado em outra série/turma e não é a linha do piloto que vamos
+  // adotar. Pode ser homônimo de verdade — ou pode ser o aluno errando a série
+  // e prestes a perder o próprio histórico. Só ele sabe: perguntamos.
+  const noutraTurma = homonimos.filter((l) => l !== existente && l.senha_hash);
+  if (!existente && noutraTurma.length > 0 && !confirmouHomonimo) {
+    return {
+      ok: false,
+      status: 409,
+      erro:
+        `Já existe uma conta com o nome "${nome}" no ${ondeEstao(noutraTurma)}. ` +
+        `Se essa conta é sua, volte em "Já tenho conta" e escolha essa série e ` +
+        `turma — é lá que estão as suas aulas.`,
+      homonimo: [...new Set(noutraTurma.map((l) => `${l.serie} ${l.turma}`))],
     };
   }
 
@@ -206,7 +279,24 @@ export async function cadastrarAluno(
   return { ok: true, aluno: { id: data.id, nome, serie, turma } };
 }
 
-/** Confere as credenciais do aluno. */
+/**
+ * Confere as credenciais do aluno.
+ *
+ * Sobre as mensagens de erro: a versão anterior devolvia "Nome, turma ou senha
+ * não conferem" para TODAS as falhas, pra não entregar a um colega curioso
+ * quem tem conta. Trocamos essa proteção por mensagens específicas, de caso
+ * pensado:
+ *
+ * A mensagem genérica não diz ao aluno o que consertar. Uma criança que errou
+ * a série lê "não confere", conclui que não tem conta, vai em "É minha primeira
+ * vez" e cria uma segunda — perdendo o histórico. Foi exatamente o que
+ * aconteceu (ver `buscarHomonimos`). O dano de perder as aulas é concreto e
+ * recorrente; o de um colega descobrir que Fulano estuda no 6º B é pequeno numa
+ * escola, onde isso já é público. Trocamos o sigilo pela recuperabilidade.
+ *
+ * O que continua protegido: com o trio certo, "senha não confere" NÃO revela
+ * nada que o atacante já não soubesse ao acertar nome, série e turma.
+ */
 export async function autenticarAluno(
   nome: string,
   serie: string,
@@ -216,18 +306,35 @@ export async function autenticarAluno(
   const supabase = db();
   if (!supabase) return { ok: true, aluno: { id: null, nome, serie, turma } };
 
-  const linha = await buscarAluno(nome, serie, turma);
+  const homonimos = await buscarHomonimos(nome);
+  const linha = homonimos.find((l) => mesmaTurma(l, serie, turma)) ?? null;
 
-  // Mensagem idêntica pra "não existe" e "senha errada", de propósito: dizer
-  // qual dos dois falhou entrega a um colega curioso a lista de quem tem conta.
-  const recusa: ResultadoAuth = {
-    ok: false,
-    erro: "Nome, turma ou senha não conferem.",
-    status: 401,
-  };
+  if (!linha) {
+    // O ponto do conserto: em vez de mandar o aluno pro cadastro, apontamos
+    // onde a conta dele está de fato.
+    const noutraTurma = homonimos.filter((l) => l.senha_hash);
+    if (noutraTurma.length > 0) {
+      return {
+        ok: false,
+        status: 401,
+        erro:
+          `Não achei "${nome}" no ${serie} ${turma} — mas achei no ` +
+          `${ondeEstao(noutraTurma)}. É essa a sua turma? Corrija acima e ` +
+          `entre por lá: é onde estão as suas aulas.`,
+      };
+    }
+    return {
+      ok: false,
+      status: 401,
+      erro:
+        "Não encontrei essa conta. Confira o nome, a série e a turma — se " +
+        'for mesmo a sua primeira vez, use a aba "É minha primeira vez".',
+    };
+  }
 
-  if (!linha) return recusa;
-  if (!(await conferirHash(senha, linha.senha_hash))) return recusa;
+  if (!(await conferirHash(senha, linha.senha_hash))) {
+    return { ok: false, status: 401, erro: "Senha não confere. Tente de novo." };
+  }
 
   // Devolve o nome como está gravado ("Ana Beatriz"), não como foi digitado
   // ("ana beatriz") — é o que o professor vê no painel.

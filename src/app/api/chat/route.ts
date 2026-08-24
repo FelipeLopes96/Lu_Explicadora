@@ -1,7 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { GATILHO_ABERTURA, montarSystemPrompt } from "@/lib/prompt";
-import { carregarTopico } from "@/lib/topicos";
-import { gravarTroca } from "@/lib/sessoes";
+import { lerAluno } from "@/lib/aluno";
+import { carregarTopico, garantirTopicoNoBanco } from "@/lib/topicos";
+import { gravarTroca, obterOuCriarSessao, sessaoDoAluno } from "@/lib/sessoes";
 
 // Precisa de Node (lemos o markdown do tópico do disco), não Edge.
 export const runtime = "nodejs";
@@ -20,16 +21,42 @@ type MensagemCliente = { role: "user" | "assistant"; content: string; nivel?: nu
  */
 const MARCADOR_NIVEL = /^\s*\[\s*NIVEL\s*:\s*([0-3])\s*\]\s*$/i;
 
+/** Vai pro banco quando a troca não produziu resposta. O professor precisa ver
+ *  que o aluno escreveu e ficou sem retorno — some do registro é pior. */
+const SEM_RESPOSTA = "⚠️ A Lu não conseguiu responder a esta mensagem.";
+
+/**
+ * Qual sessão grava esta troca. Null = não grava (sem banco, ou aluno sem id).
+ *
+ * O `sessionId` mandado pelo cliente é tratado como palpite: só é aceito se for
+ * mesmo do aluno logado e ainda estiver aberta. Isso poupa uma ida ao banco no
+ * caminho comum sem confiar no cliente.
+ */
+async function resolverSessao(
+  studentId: number | null,
+  topico: { slug: string; nome: string; ordem: number; resumo: string },
+  palpite: number | null,
+): Promise<number | null> {
+  if (studentId === null) return null;
+
+  if (palpite !== null && (await sessaoDoAluno(palpite, studentId))) return palpite;
+
+  const topicId = await garantirTopicoNoBanco(topico);
+  if (topicId === null) return null;
+
+  return obterOuCriarSessao(studentId, topicId);
+}
+
 export async function POST(req: Request) {
   let messages: MensagemCliente[];
   let topicSlug: string;
-  let sessionId: number | null;
+  let sessionIdCliente: number | null;
 
   try {
     const body = await req.json();
     messages = body.messages;
     topicSlug = body.topicSlug;
-    sessionId = typeof body.sessionId === "number" ? body.sessionId : null;
+    sessionIdCliente = typeof body.sessionId === "number" ? body.sessionId : null;
     if (!Array.isArray(messages) || typeof topicSlug !== "string") {
       return Response.json({ erro: "body inválido" }, { status: 400 });
     }
@@ -39,6 +66,16 @@ export async function POST(req: Request) {
 
   const topico = await carregarTopico(topicSlug);
   if (!topico) return Response.json({ erro: "tópico não encontrado" }, { status: 404 });
+
+  // A sessão é resolvida AQUI, não no render da página. Duas razões:
+  //
+  // 1. O `<Link>` do Next pré-renderiza `/estudar/[slug]` no servidor. Criar
+  //    sessão durante o render fazia o prefetch abrir sessões vazias.
+  // 2. O `sessionId` vinha do cliente e era usado sem conferir o dono — dava
+  //    pra injetar troca na conversa de um colega chutando o número. Agora ele
+  //    é só uma dica: vale se for do aluno logado e ainda estiver aberta.
+  const aluno = await lerAluno();
+  const sessionId = await resolverSessao(aluno?.id ?? null, topico, sessionIdCliente);
 
   const system = montarSystemPrompt(topico.nome, topico.conteudo);
 
@@ -70,8 +107,58 @@ export async function POST(req: Request) {
 
   const body = new ReadableStream({
     async start(controller) {
-      const enviar = (obj: unknown) =>
-        controller.enqueue(encoder.encode(JSON.stringify(obj) + "\n"));
+      let fechado = false;
+
+      /**
+       * Emitir NUNCA derruba a requisição. Se o aluno fechou a aba no meio da
+       * resposta, o `enqueue` estoura — e antes isso caía no catch e a troca
+       * inteira era descartada. Agora só paramos de emitir; o que já foi gerado
+       * ainda é gravado.
+       */
+      const enviar = (obj: unknown) => {
+        if (fechado) return;
+        try {
+          controller.enqueue(encoder.encode(JSON.stringify(obj) + "\n"));
+        } catch {
+          fechado = true;
+        }
+      };
+
+      const fechar = () => {
+        if (fechado) return;
+        fechado = true;
+        try {
+          controller.close();
+        } catch {
+          /* já fechado do outro lado */
+        }
+      };
+
+      let nivel: number | null = null;
+      // Texto limpo acumulado — é o que vai pro banco.
+      let respostaLimpa = "";
+      let gravado = false;
+
+      /**
+       * Grava a troca. Idempotente e chamada em TODOS os caminhos de saída —
+       * sucesso, recusa, erro da API e aluno que fechou a aba. O caminho de
+       * erro não gravava nada antes, então a mensagem que a criança escreveu
+       * sumia junto com a resposta que não veio.
+       */
+      const persistir = async (): Promise<void> => {
+        if (gravado || sessionId === null) return;
+        gravado = true;
+
+        const texto = respostaLimpa.trim();
+        // Abertura que não produziu nada: não houve troca pra registrar.
+        if (!texto && mensagemAluno === null) return;
+
+        await gravarTroca(sessionId, {
+          mensagem_aluno: mensagemAluno,
+          resposta_ia: texto || SEM_RESPOSTA,
+          nivel_dica: nivel,
+        });
+      };
 
       try {
         const stream = client.messages.stream({
@@ -88,12 +175,9 @@ export async function POST(req: Request) {
           messages: turnos,
         });
 
-        let nivel: number | null = null;
         let cabecalhoResolvido = false;
         // Enquanto o cabeçalho não fecha, `pendente` segura o texto sem enviar.
         let pendente = "";
-        // Texto limpo acumulado — é o que vai pro banco.
-        let respostaLimpa = "";
 
         const emitir = (texto: string) => {
           if (!texto) return;
@@ -139,26 +223,34 @@ export async function POST(req: Request) {
         const final = await stream.finalMessage();
 
         if (final.stop_reason === "refusal") {
+          await persistir();
           enviar({ t: "erro", v: "A Lu não pôde responder a essa mensagem. Tenta reformular?" });
-          controller.close();
+          fechar();
           return;
         }
 
-        enviar({ t: "fim", nivel, truncado: final.stop_reason === "max_tokens" });
-        controller.close();
+        // Grava ANTES de fechar. O stream já entregou o texto todo, então o
+        // aluno não espera pra LER nada — espera só o campo destravar. Ver a
+        // justificativa completa em `gravarTroca`.
+        await persistir();
 
-        // Gravação DEPOIS de fechar o stream: telemetria nunca atrasa a aula.
-        if (sessionId !== null) {
-          await gravarTroca(sessionId, {
-            mensagem_aluno: mensagemAluno,
-            resposta_ia: respostaLimpa.trim(),
-            nivel_dica: nivel,
-          });
-        }
+        // O `sessionId` volta pro cliente: na primeira mensagem a sessão ainda
+        // não existia quando a página renderizou, e é este id que o botão
+        // "Entendi" usa pra fechar a aula.
+        enviar({
+          t: "fim",
+          nivel,
+          truncado: final.stop_reason === "max_tokens",
+          sessionId,
+        });
+        fechar();
       } catch (err) {
         console.error("[chat] erro na chamada à Anthropic:", err);
+        // Grava o que deu tempo de gerar. Se não deu nada, fica registrada a
+        // mensagem do aluno com o aviso de que ficou sem resposta.
+        await persistir();
         enviar({ t: "erro", v: "Deu um problema na conexão com a Lu. Tenta de novo em instantes." });
-        controller.close();
+        fechar();
       }
     },
   });

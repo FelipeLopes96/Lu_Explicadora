@@ -85,6 +85,30 @@ export async function listarTopicos(): Promise<Topico[]> {
 }
 
 /**
+ * O id do tópico na tabela `topics`, se já estiver lá. NÃO escreve nada.
+ *
+ * Para quem só precisa ler (a página `/estudar/[slug]`, que busca a sessão
+ * aberta do aluno). Se o tópico ainda não foi registrado, não existe sessão
+ * dele também — null é a resposta certa, não um caso de erro.
+ */
+export async function buscarTopicoNoBanco(slug: string): Promise<number | null> {
+  const supabase = db();
+  if (!supabase) return null;
+
+  const { data, error } = await supabase
+    .from("topics")
+    .select("id")
+    .eq("slug", slug)
+    .maybeSingle();
+
+  if (error) {
+    console.error("[topicos] falha ao buscar tópico:", error.message);
+    return null;
+  }
+  return data?.id ?? null;
+}
+
+/**
  * Garante que o tópico exista na tabela `topics` e devolve o id — é isso que
  * `sessions.topic_id` referencia. Null em modo sem banco.
  */

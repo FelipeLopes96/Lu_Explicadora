@@ -57,13 +57,28 @@ const DURACAO_COMEMORACAO = 1600;
 type Props = {
   topicSlug: string;
   topicNome: string;
+  /** Sessão já aberta neste tópico, ou null se a conversa ainda não começou. */
   sessionId: number | null;
+  /** Se esta aula vai pro banco. Independente de já existir sessão ou não. */
+  gravando: boolean;
   historicoInicial: Mensagem[];
 };
 
-export default function Chat({ topicSlug, topicNome, sessionId, historicoInicial }: Props) {
+export default function Chat({
+  topicSlug,
+  topicNome,
+  sessionId: sessionIdInicial,
+  gravando,
+  historicoInicial,
+}: Props) {
   const router = useRouter();
   const [mensagens, setMensagens] = useState<Mensagem[]>(historicoInicial);
+  /**
+   * A sessão passou a ser criada pelo servidor na primeira mensagem (o render
+   * da página não escreve mais nada — ver o comentário lá). Então numa conversa
+   * nova isto começa null e chega junto do evento `fim`.
+   */
+  const [sessionId, setSessionId] = useState<number | null>(sessionIdInicial);
   const [rascunho, setRascunho] = useState("");
   const [carregando, setCarregando] = useState(false);
   const [modoTeste, setModoTeste] = useState(false);
@@ -134,8 +149,10 @@ export default function Chat({ topicSlug, topicNome, sessionId, historicoInicial
           const evento = JSON.parse(linha);
           if (evento.t === "delta") atualizar({}, evento.v);
           else if (evento.t === "nivel") atualizar({ nivel: evento.v });
-          else if (evento.t === "fim") atualizar({ nivel: evento.nivel });
-          else if (evento.t === "erro") atualizar({ content: evento.v, erro: true });
+          else if (evento.t === "fim") {
+            atualizar({ nivel: evento.nivel });
+            if (typeof evento.sessionId === "number") setSessionId(evento.sessionId);
+          } else if (evento.t === "erro") atualizar({ content: evento.v, erro: true });
         }
       }
     } catch (err) {
@@ -270,7 +287,7 @@ export default function Chat({ topicSlug, topicNome, sessionId, historicoInicial
           </div>
         )}
 
-        {modoTeste && sessionId === null && (
+        {modoTeste && !gravando && (
           <p className="mx-auto mt-2 max-w-2xl text-sm text-amber-700">
             Esta aula não está sendo gravada (banco não configurado).
           </p>

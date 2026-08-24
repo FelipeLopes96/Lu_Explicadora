@@ -22,6 +22,7 @@ export async function POST(req: Request) {
   let turma: string;
   let senha: string;
   let modo: string;
+  let confirmarHomonimo: boolean;
 
   try {
     const body = await req.json();
@@ -30,6 +31,7 @@ export async function POST(req: Request) {
     turma = normalizar(String(body.turma ?? ""));
     senha = String(body.senha ?? "");
     modo = String(body.modo ?? "entrar");
+    confirmarHomonimo = body.confirmarHomonimo === true;
   } catch {
     return Response.json({ erro: "body inválido" }, { status: 400 });
   }
@@ -51,8 +53,12 @@ export async function POST(req: Request) {
     const fraca = senhaFraca(senha);
     if (fraca) return Response.json({ erro: fraca }, { status: 400 });
 
-    const r = await cadastrarAluno(nome, serie, turma, senha);
-    if (!r.ok) return Response.json({ erro: r.erro }, { status: r.status });
+    const r = await cadastrarAluno(nome, serie, turma, senha, confirmarHomonimo);
+    // `homonimo` vai junto do erro: é ele que faz a tela oferecer o "sou outra
+    // pessoa com o mesmo nome" em vez de só mostrar a recusa e travar o aluno.
+    if (!r.ok) {
+      return Response.json({ erro: r.erro, homonimo: r.homonimo }, { status: r.status });
+    }
 
     await abrirSessaoAluno(r.aluno);
     return Response.json({ ok: true });
